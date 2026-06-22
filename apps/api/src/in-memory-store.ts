@@ -2,12 +2,18 @@ import { Injectable, UnauthorizedException } from "@nestjs/common";
 import { createHash, createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import {
   canGreet,
+  demoChatMessages,
+  demoChatThreads,
+  demoGreetings,
   demoSignalEncounters,
   demoSignalPairs,
   demoUsers,
   defaultSignalRules,
   shouldAccumulateSignal,
+  type ChatMessage,
+  type ChatThread,
   type EncounterPoint,
+  type GreetingItem,
   type GreetingStatus,
   type LocationEvent,
   type MatchableUser,
@@ -44,6 +50,25 @@ interface GreetingRecord {
   status: GreetingStatus;
   createdAt: string;
   expiresAt: string;
+  respondedAt?: string;
+  chatThreadId?: string;
+}
+
+interface ChatThreadRecord {
+  id: string;
+  userLowId: string;
+  userHighId: string;
+  pairKey: string;
+  createdAt: string;
+}
+
+interface ChatMessageRecord {
+  id: string;
+  threadId: string;
+  senderId: string;
+  receiverId: string;
+  body: string;
+  createdAt: string;
 }
 
 interface BlockRuleRecord {
@@ -96,6 +121,9 @@ export class InMemoryStore {
   private readonly signalPairs = new Map<string, SignalPairState>();
   private readonly signalEncounters = new Map<string, StoredSignalEncounter[]>();
   private readonly greetings = new Map<string, GreetingRecord>();
+  private readonly chatThreads = new Map<string, ChatThreadRecord>();
+  private readonly chatThreadByPair = new Map<string, string>();
+  private readonly chatMessages = new Map<string, ChatMessageRecord[]>();
   private readonly blocks = new Map<string, BlockRuleRecord>();
   private readonly reports = new Map<string, ReportRecord>();
   private readonly jwtSecret = process.env.JWT_SECRET ?? "meetagain-local-dev-secret";
@@ -357,6 +385,65 @@ export class InMemoryStore {
     if (this.isBlocked(senderId, receiverId)) {
       throw new Error("Users are blocked.");
     }
+    const existingThread = this.findChatThread(senderId, receiverId);
+    if (existingThread) {
+      const now = new Date().toISOString();
+      return {
+        id: randomUUID(),
+        senderId,
+        receiverId,
+        message: message.slice(0, 120),
+        status: "accepted" as const,
+        createdAt: now,
+        expiresAt: now,
+        respondedAt: now,
+        chatThreadId: existingThread.id
+      };
+    }
+
+    const oppositePending = Array.from(this.greetings.values()).find(
+      (greeting) =>
+        greeting.senderId === receiverId &&
+        greeting.receiverId === senderId &&
+        greeting.status === "pending"
+    );
+    if (oppositePending) {
+      const thread = this.ensureChatThread(senderId, receiverId);
+      const now = new Date().toISOString();
+      const acceptedOpposite = {
+        ...oppositePending,
+        status: "accepted" as const,
+        respondedAt: now,
+        chatThreadId: thread.id
+      };
+      this.greetings.set(oppositePending.id, acceptedOpposite);
+      const greeting: GreetingRecord = {
+        id: randomUUID(),
+        senderId,
+        receiverId,
+        message: message.slice(0, 120),
+        status: "accepted",
+        createdAt: now,
+        expiresAt: now,
+        respondedAt: now,
+        chatThreadId: thread.id
+      };
+      this.greetings.set(greeting.id, greeting);
+      this.createChatMessage(thread.id, oppositePending.senderId, oppositePending.receiverId, oppositePending.message);
+      this.createChatMessage(thread.id, senderId, receiverId, message);
+      return greeting;
+    }
+
+    const existingPending = Array.from(this.greetings.values()).find(
+      (greeting) =>
+        greeting.senderId === senderId &&
+        greeting.receiverId === receiverId &&
+        greeting.status === "pending"
+    );
+    if (existingPending) {
+      return existingPending;
+    }
+
     const now = new Date();
     const greeting: GreetingRecord = {
       id: randomUUID(),
@@ -371,14 +458,71 @@ export class InMemoryStore {
     return greeting;
   }
 
-  acceptGreeting(userId: string, greetingId: string) {
+  listGreetings(userId: string): GreetingItem[] {
+    return Array.from(this.greetings.values())
+      .filter((greeting) => greeting.status === "pending" && (greeting.senderId === userId || greeting.receiverId === userId))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .map((greeting) => {
+        const otherUserId = greeting.senderId === userId ? greeting.receiverId : greeting.senderId;
+        const pair = this.signalPairs.get(pairKey(userId, otherUserId));
+        return {
+          id: greeting.id,
+          direction: greeting.receiverId === userId ? "incoming" : "outgoing",
+          user: this.requireProfile(otherUserId),
+          signalCount: pair?.count ?? 0,
+          message: greeting.message,
+          status: greeting.status,
+          createdAt: greeting.createdAt,
+          expiresAt: greeting.expiresAt,
+          canAccept: greeting.receiverId === userId,
+          ...(greeting.chatThreadId ? { chatThreadId: greeting.chatThreadId } : {})
+        };
+      });
+  }
+
+  acceptGreeting(userId: string, greetingId: string): ChatThread {
     const greeting = this.greetings.get(greetingId);
     if (!greeting || greeting.receiverId !== userId) {
       throw new Error("Greeting not found.");
     }
-    const next = { ...greeting, status: "accepted" as const };
+    if (greeting.status === "accepted" && greeting.chatThreadId) {
+      return this.toChatThread(this.requireChatMembership(userId, greeting.chatThreadId), userId);
+    }
+    if (greeting.status !== "pending") {
+      throw new Error("Greeting is no longer pending.");
+    }
+    const thread = this.ensureChatThread(greeting.senderId, greeting.receiverId);
+    const next = {
+      ...greeting,
+      status: "accepted" as const,
+      respondedAt: new Date().toISOString(),
+      chatThreadId: thread.id
+    };
     this.greetings.set(greetingId, next);
-    return next;
+    this.createChatMessage(thread.id, greeting.senderId, greeting.receiverId, greeting.message);
+    return this.toChatThread(thread, userId);
+  }
+
+  listChatThreads(userId: string): ChatThread[] {
+    return Array.from(this.chatThreads.values())
+      .filter((thread) => thread.userLowId === userId || thread.userHighId === userId)
+      .map((thread) => this.toChatThread(thread, userId))
+      .sort((a, b) => (b.lastMessageAt ?? b.createdAt).localeCompare(a.lastMessageAt ?? a.createdAt));
+  }
+
+  listChatMessages(userId: string, threadId: string): ChatMessage[] {
+    this.requireChatMembership(userId, threadId);
+    return (this.chatMessages.get(threadId) ?? [])
+      .slice()
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+      .map((message) => ({ ...message }));
+  }
+
+  sendChatMessage(userId: string, threadId: string, body: string): ChatMessage {
+    const thread = this.requireChatMembership(userId, threadId);
+    const receiverId = thread.userLowId === userId ? thread.userHighId : thread.userLowId;
+    const message = this.createChatMessage(threadId, userId, receiverId, body);
+    return { ...message };
   }
 
   createBlock(ownerId: string, input: { blockedUserId?: string; contactHash?: string }) {
@@ -455,6 +599,43 @@ export class InMemoryStore {
           signalAdded: encounter.signalAdded
         }))
       );
+    }
+    for (const thread of demoChatThreads) {
+      const otherUser = demoUsers.find((user) => user.profile.id === thread.user.id);
+      if (!otherUser) {
+        continue;
+      }
+      const key = pairKey("user-ada", otherUser.profile.id);
+      const [userLowId, userHighId] = sortedPair("user-ada", otherUser.profile.id);
+      const record: ChatThreadRecord = {
+        id: thread.id,
+        userLowId,
+        userHighId,
+        pairKey: key,
+        createdAt: thread.createdAt
+      };
+      this.chatThreads.set(record.id, record);
+      this.chatThreadByPair.set(key, record.id);
+    }
+    for (const [threadId, messages] of Object.entries(demoChatMessages)) {
+      this.chatMessages.set(
+        threadId,
+        messages.map((message) => ({ ...message }))
+      );
+    }
+    for (const greeting of demoGreetings) {
+      const senderId = greeting.direction === "incoming" ? greeting.user.id : "user-ada";
+      const receiverId = greeting.direction === "incoming" ? "user-ada" : greeting.user.id;
+      this.greetings.set(greeting.id, {
+        id: greeting.id,
+        senderId,
+        receiverId,
+        message: greeting.message,
+        status: greeting.status,
+        createdAt: greeting.createdAt,
+        expiresAt: greeting.expiresAt,
+        ...(greeting.chatThreadId ? { chatThreadId: greeting.chatThreadId } : {})
+      });
     }
   }
 
@@ -544,6 +725,68 @@ export class InMemoryStore {
       signalAdded: 1
     };
     this.signalEncounters.set(key, [encounter, ...(this.signalEncounters.get(key) ?? [])]);
+  }
+
+  private findChatThread(a: string, b: string): ChatThreadRecord | undefined {
+    const threadId = this.chatThreadByPair.get(pairKey(a, b));
+    return threadId ? this.chatThreads.get(threadId) : undefined;
+  }
+
+  private ensureChatThread(a: string, b: string): ChatThreadRecord {
+    const existing = this.findChatThread(a, b);
+    if (existing) {
+      return existing;
+    }
+    const key = pairKey(a, b);
+    const [userLowId, userHighId] = sortedPair(a, b);
+    const thread: ChatThreadRecord = {
+      id: `thread-${randomUUID()}`,
+      userLowId,
+      userHighId,
+      pairKey: key,
+      createdAt: new Date().toISOString()
+    };
+    this.chatThreads.set(thread.id, thread);
+    this.chatThreadByPair.set(key, thread.id);
+    this.chatMessages.set(thread.id, []);
+    return thread;
+  }
+
+  private toChatThread(thread: ChatThreadRecord, viewerId: string): ChatThread {
+    const otherUserId = thread.userLowId === viewerId ? thread.userHighId : thread.userLowId;
+    const messages = (this.chatMessages.get(thread.id) ?? []).slice().sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+    const lastMessage = messages[messages.length - 1];
+    const pair = this.signalPairs.get(thread.pairKey);
+    return {
+      id: thread.id,
+      user: this.requireProfile(otherUserId),
+      signalCount: pair?.count ?? 0,
+      createdAt: thread.createdAt,
+      ...(lastMessage ? { lastMessageAt: lastMessage.createdAt } : {}),
+      lastMessagePreview: lastMessage?.body ?? "会话已解锁，可以开始聊天",
+      unreadCount: messages.filter((message) => message.receiverId === viewerId).length
+    };
+  }
+
+  private requireChatMembership(userId: string, threadId: string): ChatThreadRecord {
+    const thread = this.chatThreads.get(threadId);
+    if (!thread || (thread.userLowId !== userId && thread.userHighId !== userId)) {
+      throw new Error("Chat thread not found.");
+    }
+    return thread;
+  }
+
+  private createChatMessage(threadId: string, senderId: string, receiverId: string, body: string): ChatMessageRecord {
+    const message: ChatMessageRecord = {
+      id: `message-${randomUUID()}`,
+      threadId,
+      senderId,
+      receiverId,
+      body: body.trim().slice(0, 300),
+      createdAt: new Date().toISOString()
+    };
+    this.chatMessages.set(threadId, [...(this.chatMessages.get(threadId) ?? []), message]);
+    return message;
   }
 
   private isBlocked(a: string, b: string): boolean {

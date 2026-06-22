@@ -5,7 +5,7 @@ import { buildSignalList, formatSignalTime, summarizeSignals } from "./view-mode
 describe("mobile view model", () => {
   it("shows only users above the current signal list threshold", () => {
     const items = buildSignalList("user-ada");
-    assert.equal(items.length, 2);
+    assert.equal(items.length, 3);
     assert.ok(items.every((item) => item.signalCount >= 5));
   });
 
@@ -18,9 +18,9 @@ describe("mobile view model", () => {
   it("summarizes visible and greeting-ready counts", () => {
     const summary = summarizeSignals(buildSignalList("user-ada"), 10);
     assert.deepEqual(summary, {
-      strongCount: 2,
-      greetingReadyCount: 1,
-      visibleCount: 2
+      strongCount: 3,
+      greetingReadyCount: 2,
+      visibleCount: 3
     });
   });
 

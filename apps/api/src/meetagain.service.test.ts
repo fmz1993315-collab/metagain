@@ -57,4 +57,25 @@ describe("MeetagainService", () => {
     assert.equal(detail.encounters[0]?.placeName, "人民广场换乘通道");
     assert.equal(detail.encounters[0]?.distanceMeters, 1.1);
   });
+
+  it("unlocks a chat after accepting a greeting and stores text messages", () => {
+    const service = new MeetagainService(new InMemoryStore());
+    const adaSession = service.login({ account: "user-ada@meetagain.local" });
+
+    const greetings = service.listGreetings(adaSession.user.profile.id);
+    const incoming = greetings.items.find((item) => item.direction === "incoming" && item.user.id === "user-lin");
+    assert.ok(incoming);
+
+    const thread = service.acceptGreeting(adaSession.user.profile.id, incoming.id);
+    assert.equal(thread.user.id, "user-lin");
+    assert.equal(service.listChats(adaSession.user.profile.id).items.some((item) => item.id === thread.id), true);
+
+    const beforeRepeat = service.listChatMessages(adaSession.user.profile.id, thread.id).items.length;
+    service.acceptGreeting(adaSession.user.profile.id, incoming.id);
+    assert.equal(service.listChatMessages(adaSession.user.profile.id, thread.id).items.length, beforeRepeat);
+
+    const message = service.sendChatMessage(adaSession.user.profile.id, thread.id, { body: "很高兴正式认识你。" });
+    assert.equal(message.body, "很高兴正式认识你。");
+    assert.equal(service.listChatMessages(adaSession.user.profile.id, thread.id).items.at(-1)?.body, "很高兴正式认识你。");
+  });
 });

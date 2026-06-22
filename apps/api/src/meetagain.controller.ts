@@ -70,9 +70,33 @@ export class MeetagainController {
     return this.service.createGreeting(this.service.requireUserId(authorization), body);
   }
 
+  @Get("greetings")
+  listGreetings(@Headers("authorization") authorization?: string) {
+    return this.service.listGreetings(this.service.requireUserId(authorization));
+  }
+
   @Post("greetings/:id/accept")
   acceptGreeting(@Headers("authorization") authorization: string | undefined, @Param("id") greetingId: string) {
     return this.service.acceptGreeting(this.service.requireUserId(authorization), greetingId);
+  }
+
+  @Get("chats")
+  listChats(@Headers("authorization") authorization?: string) {
+    return this.service.listChats(this.service.requireUserId(authorization));
+  }
+
+  @Get("chats/:id/messages")
+  listChatMessages(@Headers("authorization") authorization: string | undefined, @Param("id") threadId: string) {
+    return this.service.listChatMessages(this.service.requireUserId(authorization), threadId);
+  }
+
+  @Post("chats/:id/messages")
+  sendChatMessage(
+    @Headers("authorization") authorization: string | undefined,
+    @Param("id") threadId: string,
+    @Body() body: Record<string, unknown>
+  ) {
+    return this.service.sendChatMessage(this.service.requireUserId(authorization), threadId, body);
   }
 
   @Post("blocks")

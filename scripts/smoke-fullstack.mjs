@@ -64,7 +64,7 @@ try {
   await page.waitForFunction(() => window.__MEETAGAIN_DATA_SOURCE === "api");
   await page.getByText("信号列表").waitFor({ state: "visible" });
   await page.getByRole("heading", { name: "Lin" }).waitFor({ state: "visible" });
-  await page.getByText("10 格信号").waitFor({ state: "visible" });
+  await page.getByText("10 格信号").first().waitFor({ state: "visible" });
   await page.getByText("不会展示实时位置").waitFor({ state: "visible" });
 
   const bodyText = await page.locator("body").innerText();
@@ -80,24 +80,34 @@ try {
   await page.getByText("信号筛选已更新").waitFor({ state: "visible" });
   await page.getByRole("button", { name: "关闭筛选" }).click();
   await page.getByRole("button", { name: "打开最近遇见列表" }).click();
-  await page.getByRole("dialog", { name: "最近遇见列表" }).getByText("完整列表").waitFor({ state: "visible" });
-  await page.getByRole("button", { name: "关闭最近遇见" }).click();
+  await page.getByText("完整列表").waitFor({ state: "visible" });
+  await page.getByText("Zoe").waitFor({ state: "visible" });
+  await page.getByRole("button", { name: "返回信号列表" }).click();
 
   await page.getByRole("button", { name: "打招呼" }).first().click();
-  await page.getByText(/已向 Lin 发送打招呼|打招呼已发送过/).waitFor({ state: "visible" });
+  await page.getByText(/已向 Lin 发送打招呼|打招呼已发送过|已和 Lin 解锁会话/).waitFor({ state: "visible" });
 
   await page.getByRole("button", { name: /查看 Lin 的历史相遇位置/ }).click();
   await page.getByText("历史相遇位置").waitFor({ state: "visible" });
-  await page.getByText("静安寺地铁站 2 号口").waitFor({ state: "visible" });
+  await page.getByText("静安寺地铁站 2 号口").first().waitFor({ state: "visible" });
   await page.getByText("相遇点").first().waitFor({ state: "visible" });
-  const popupPromise = page.waitForEvent("popup", { timeout: 3000 }).catch(() => undefined);
   await page.getByRole("dialog", { name: "历史相遇位置" }).getByRole("button", { name: "打开坐标" }).click();
-  const popup = await popupPromise;
-  await popup?.close().catch(() => {});
+  await page.getByText("仅展示已累积信号的地点").waitFor({ state: "visible" });
+  await page.getByText("武康路咖啡店门口").waitFor({ state: "visible" });
+  await page.getByRole("button", { name: "返回历史相遇位置" }).click();
   await page.screenshot({ path: `${outputDir}/fullstack-mobile-detail.png`, fullPage: true });
   await page.getByRole("dialog", { name: "历史相遇位置" }).getByRole("button", { name: "打招呼" }).click();
-  await page.getByText(/已向 Lin 发送打招呼|打招呼已发送过/).waitFor({ state: "visible" });
+  await page.getByText(/已向 Lin 发送打招呼|打招呼已发送过|已和 Lin 解锁会话/).waitFor({ state: "visible" });
   await page.getByRole("button", { name: "关闭详情" }).click();
+
+  await page.getByRole("button", { name: "消息" }).click();
+  await page.getByText("会话").waitFor({ state: "visible" });
+  await page.getByText("Lin").waitFor({ state: "visible" });
+  await page.getByRole("button", { name: /Lin/ }).click();
+  await page.getByLabel("输入消息").fill("很高兴正式认识你。");
+  await page.getByRole("button", { name: "发送消息" }).click();
+  await page.getByText("很高兴正式认识你。").waitFor({ state: "visible" });
+  await page.getByRole("button", { name: "返回消息" }).click();
 
   await page.getByRole("button", { name: "资料" }).click();
   await page.getByText("我的资料").waitFor({ state: "visible" });

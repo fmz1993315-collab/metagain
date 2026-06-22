@@ -92,8 +92,34 @@ export class MeetagainService {
     );
   }
 
+  listGreetings(userId: string) {
+    return {
+      items: this.store.listGreetings(userId)
+    };
+  }
+
   acceptGreeting(userId: string, greetingId: string) {
     return this.store.acceptGreeting(userId, greetingId);
+  }
+
+  listChats(userId: string) {
+    return {
+      items: this.store.listChatThreads(userId)
+    };
+  }
+
+  listChatMessages(userId: string, threadId: string) {
+    return {
+      items: this.store.listChatMessages(userId, threadId)
+    };
+  }
+
+  sendChatMessage(userId: string, threadId: string, body: Record<string, unknown>) {
+    const message = requiredString(body.body, "body");
+    if (message.length > 300) {
+      throw new BadRequestException("body cannot be longer than 300 characters.");
+    }
+    return this.store.sendChatMessage(userId, threadId, message);
   }
 
   createBlock(userId: string, body: Record<string, unknown>) {

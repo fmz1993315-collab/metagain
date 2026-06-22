@@ -1,4 +1,4 @@
-import type { MatchableUser, SignalEncounter, SignalPairState } from "./types.js";
+import type { ChatMessage, ChatThread, GreetingItem, MatchableUser, SignalEncounter, SignalPairState } from "./types.js";
 
 export const demoUsers: MatchableUser[] = [
   {
@@ -84,6 +84,34 @@ export const demoUsers: MatchableUser[] = [
       hideOrientation: true,
       showContactAfterGreeting: false
     }
+  },
+  {
+    profile: {
+      id: "user-zoe",
+      nickname: "Zoe",
+      birthDate: "1997-03-18",
+      gender: "woman",
+      sexualOrientation: "bisexual",
+      city: "Shanghai",
+      bio: "喜欢黑胶、城市漫步和深夜电影。",
+      photoUrls: [
+        "https://images.unsplash.com/photo-1524504388940-b1c1722653e1?auto=format&fit=crop&w=600&q=80"
+      ]
+    },
+    preference: {
+      ageRange: { min: 24, max: 36 },
+      interestedInGenders: ["man", "woman", "non_binary"],
+      interestedInOrientations: ["straight", "bisexual", "queer"],
+      signalListMin: 5,
+      greetingMin: 10
+    },
+    privacy: {
+      signalPaused: false,
+      invisible: false,
+      hideAge: true,
+      hideOrientation: true,
+      showContactAfterGreeting: false
+    }
   }
 ];
 
@@ -98,6 +126,12 @@ export const demoSignalPairs: Record<string, SignalPairState> = {
     count: 5,
     lastAccumulatedAt: "2026-06-16T12:00:00.000Z",
     lastAreaHash: "shanghai-gym",
+    dailyCount: 0
+  },
+  "user-ada:user-zoe": {
+    count: 10,
+    lastAccumulatedAt: "2026-06-14T13:10:00.000Z",
+    lastAreaHash: "shanghai-cinema",
     dailyCount: 0
   }
 };
@@ -170,6 +204,89 @@ export const demoSignalEncounters: Record<string, SignalEncounter[]> = {
       distanceMeters: 4.8,
       dwellMinutes: 3,
       signalAdded: 1
+    }
+  ],
+  "user-ada:user-zoe": [
+    {
+      id: "encounter-ada-zoe-001",
+      pairKey: "user-ada:user-zoe",
+      occurredAt: "2026-06-14T13:10:00.000Z",
+      placeName: "衡山电影院入口",
+      addressHint: "上海市徐汇区衡山路附近",
+      meetingPoint: { latitude: 31.20412, longitude: 121.44518 },
+      myPoint: { latitude: 31.2041, longitude: 121.44516 },
+      theirPoint: { latitude: 31.20414, longitude: 121.4452 },
+      distanceMeters: 5.2,
+      dwellMinutes: 4,
+      signalAdded: 1
+    },
+    {
+      id: "encounter-ada-zoe-002",
+      pairKey: "user-ada:user-zoe",
+      occurredAt: "2026-06-08T12:24:00.000Z",
+      placeName: "常熟路唱片店",
+      addressHint: "上海市徐汇区常熟路沿线",
+      meetingPoint: { latitude: 31.21426, longitude: 121.44918 },
+      myPoint: { latitude: 31.21424, longitude: 121.44916 },
+      theirPoint: { latitude: 31.21428, longitude: 121.4492 },
+      distanceMeters: 5.8,
+      dwellMinutes: 6,
+      signalAdded: 1
+    }
+  ]
+};
+
+export const demoGreetings: GreetingItem[] = [
+  {
+    id: "greeting-lin-ada-001",
+    direction: "incoming",
+    user: demoUsers[1]!.profile,
+    signalCount: 10,
+    message: "我们好像在静安寺附近遇到过好几次。",
+    status: "pending",
+    createdAt: "2026-06-17T09:20:00.000Z",
+    expiresAt: "2026-06-24T09:20:00.000Z",
+    canAccept: true
+  }
+];
+
+export const demoChatThreads: ChatThread[] = [
+  {
+    id: "thread-ada-zoe",
+    user: demoUsers[3]!.profile,
+    signalCount: 10,
+    createdAt: "2026-06-14T15:00:00.000Z",
+    lastMessageAt: "2026-06-14T15:12:00.000Z",
+    lastMessagePreview: "下次如果又在唱片店附近遇到，可以一起听一张。",
+    unreadCount: 1
+  }
+];
+
+export const demoChatMessages: Record<string, ChatMessage[]> = {
+  "thread-ada-zoe": [
+    {
+      id: "message-ada-zoe-001",
+      threadId: "thread-ada-zoe",
+      senderId: "user-zoe",
+      receiverId: "user-ada",
+      body: "我也注意到我们常在同一片街区出现。",
+      createdAt: "2026-06-14T15:03:00.000Z"
+    },
+    {
+      id: "message-ada-zoe-002",
+      threadId: "thread-ada-zoe",
+      senderId: "user-ada",
+      receiverId: "user-zoe",
+      body: "是有点神奇，像城市自己安排的。",
+      createdAt: "2026-06-14T15:08:00.000Z"
+    },
+    {
+      id: "message-ada-zoe-003",
+      threadId: "thread-ada-zoe",
+      senderId: "user-zoe",
+      receiverId: "user-ada",
+      body: "下次如果又在唱片店附近遇到，可以一起听一张。",
+      createdAt: "2026-06-14T15:12:00.000Z"
     }
   ]
 };

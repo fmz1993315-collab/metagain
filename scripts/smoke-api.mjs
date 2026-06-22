@@ -71,16 +71,21 @@ try {
   const encounters = await request("GET", "/signals/user-lin/encounters", undefined, ada.token);
   assert(encounters.items?.length >= 1, "encounter endpoint should include history");
 
-  const greeting = await request(
-    "POST",
-    "/greetings",
-    {
-      receiverId: "user-lin",
-      message: "我们好像经常遇见。"
-    },
-    ada.token
-  );
-  assert(greeting.status === "pending", "greeting should be pending");
+  const greetings = await request("GET", "/greetings", undefined, ada.token);
+  const incoming = greetings.items.find((item) => item.direction === "incoming" && item.user.id === "user-lin");
+  assert(incoming?.canAccept === true, "seeded incoming greeting should be acceptable");
+
+  const thread = await request("POST", `/greetings/${incoming.id}/accept`, undefined, ada.token);
+  assert(thread.user.id === "user-lin", "accepting a greeting should unlock a chat thread");
+
+  const chats = await request("GET", "/chats", undefined, ada.token);
+  assert(chats.items.some((item) => item.id === thread.id), "chat list should include accepted thread");
+
+  const message = await request("POST", `/chats/${thread.id}/messages`, { body: "很高兴正式认识你。" }, ada.token);
+  assert(message.body === "很高兴正式认识你。", "chat message should be stored");
+
+  const messages = await request("GET", `/chats/${thread.id}/messages`, undefined, ada.token);
+  assert(messages.items.some((item) => item.body === "很高兴正式认识你。"), "message list should include sent message");
 
   console.log("API smoke passed.");
 } finally {

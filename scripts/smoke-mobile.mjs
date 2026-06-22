@@ -75,16 +75,30 @@ async function verifyViewport({ name, viewport, screenshotPrefix }) {
   await expectText(page, "列表展示门槛");
   await page.getByRole("button", { name: "关闭筛选" }).click();
   await page.getByRole("button", { name: "打开最近遇见列表" }).click();
-  await page.getByRole("dialog", { name: "最近遇见列表" }).getByText("完整列表").waitFor({ state: "visible" });
-  await page.getByRole("button", { name: "关闭最近遇见" }).click();
-  await page.getByRole("button", { name: "打招呼" }).first().click();
-  await expectText(page, "演示模式：已模拟发送打招呼");
+  await expectText(page, "完整列表");
+  await expectText(page, "Zoe");
+  await page.getByRole("button", { name: "返回信号列表" }).click();
   await page.getByRole("button", { name: /查看 Lin 的历史相遇位置/ }).click();
   await expectText(page, "静安寺地铁站");
   await expectText(page, "相遇点");
+  await page.getByRole("dialog", { name: "历史相遇位置" }).getByRole("button", { name: "打开坐标" }).click();
+  await expectText(page, "仅展示已累积信号的地点");
+  await expectText(page, "武康路咖啡店门口");
+  await page.getByRole("button", { name: "返回历史相遇位置" }).click();
   await page.screenshot({ path: `${outputDir}/${screenshotPrefix}-detail.png`, fullPage: true });
   await page.getByRole("button", { name: "关闭详情" }).click();
   await page.screenshot({ path: `${outputDir}/${screenshotPrefix}-signals.png`, fullPage: true });
+
+  await page.getByRole("button", { name: "消息" }).click();
+  await expectText(page, "打招呼");
+  await expectText(page, "已解锁");
+  await page.getByRole("button", { name: "接受" }).click();
+  await page.getByRole("button", { name: "返回消息" }).waitFor({ state: "visible" });
+  await page.getByLabel("输入消息").fill("你好，很高兴认识你。");
+  await page.getByRole("button", { name: "发送消息" }).click();
+  await expectText(page, "你好，很高兴认识你。");
+  await page.getByRole("button", { name: "返回消息" }).click();
+  await assertNoHorizontalOverflow(page, `${name}:messages`);
 
   await page.getByRole("button", { name: "资料" }).click();
   await expectText(page, "我的资料");

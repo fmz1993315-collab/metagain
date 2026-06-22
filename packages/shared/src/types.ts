@@ -123,3 +123,35 @@ export interface SignalDetail {
   lastSignalAt?: string;
   encounters: SignalEncounter[];
 }
+
+export interface GreetingItem {
+  id: string;
+  direction: "incoming" | "outgoing";
+  user: PublicProfile;
+  signalCount: number;
+  message: string;
+  status: GreetingStatus;
+  createdAt: string;
+  expiresAt: string;
+  canAccept: boolean;
+  chatThreadId?: string;
+}
+
+export interface ChatThread {
+  id: string;
+  user: PublicProfile;
+  signalCount: number;
+  createdAt: string;
+  lastMessageAt?: string;
+  lastMessagePreview: string;
+  unreadCount: number;
+}
+
+export interface ChatMessage {
+  id: string;
+  threadId: string;
+  senderId: string;
+  receiverId: string;
+  body: string;
+  createdAt: string;
+}

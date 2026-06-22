@@ -15,6 +15,8 @@ node ../../.tools/pnpm/bin/pnpm.cjs --filter @meetagain/api start
 - `user-ada@meetagain.local`
 - `user-lin@meetagain.local`
 - `user-mika@meetagain.local`
+- `user-zoe@meetagain.local`
 
 所有信号列表响应都不得包含经纬度、区域哈希或具体相遇地点。
-
+历史相遇详情可返回坐标供地图组件使用，但 UI 不得直接渲染经纬度文本。
+打招呼与轻聊天接口包含 `/greetings`、`/greetings/:id/accept`、`/chats`、`/chats/:id/messages`。

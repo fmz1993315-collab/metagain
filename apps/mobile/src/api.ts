@@ -1,4 +1,13 @@
-import type { MatchableUser, Preference, PrivacySetting, SignalDetail, SignalListItem } from "@meetagain/shared";
+import type {
+  ChatMessage,
+  ChatThread,
+  GreetingItem,
+  MatchableUser,
+  Preference,
+  PrivacySetting,
+  SignalDetail,
+  SignalListItem
+} from "@meetagain/shared";
 import { buildSignalList, getCurrentUser } from "./view-model.js";
 
 declare global {
@@ -55,6 +64,29 @@ export async function fetchSignalDetail(token: string, userId: string, apiUrl = 
 
 export async function sendGreeting(token: string, receiverId: string, message: string, apiUrl = defaultApiUrl()) {
   return postJson(`${apiUrl}/greetings`, { receiverId, message }, token);
+}
+
+export async function fetchGreetings(token: string, apiUrl = defaultApiUrl()): Promise<GreetingItem[]> {
+  const response = await getJson<{ items: GreetingItem[] }>(`${apiUrl}/greetings`, token);
+  return response.items;
+}
+
+export async function acceptGreeting(token: string, greetingId: string, apiUrl = defaultApiUrl()): Promise<ChatThread> {
+  return postJson<ChatThread>(`${apiUrl}/greetings/${greetingId}/accept`, {}, token);
+}
+
+export async function fetchChats(token: string, apiUrl = defaultApiUrl()): Promise<ChatThread[]> {
+  const response = await getJson<{ items: ChatThread[] }>(`${apiUrl}/chats`, token);
+  return response.items;
+}
+
+export async function fetchMessages(token: string, threadId: string, apiUrl = defaultApiUrl()): Promise<ChatMessage[]> {
+  const response = await getJson<{ items: ChatMessage[] }>(`${apiUrl}/chats/${threadId}/messages`, token);
+  return response.items;
+}
+
+export async function sendChatMessage(token: string, threadId: string, body: string, apiUrl = defaultApiUrl()): Promise<ChatMessage> {
+  return postJson<ChatMessage>(`${apiUrl}/chats/${threadId}/messages`, { body }, token);
 }
 
 export async function addProfilePhoto(token: string, url: string, apiUrl = defaultApiUrl()) {

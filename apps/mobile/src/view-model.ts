@@ -1,14 +1,20 @@
 import {
   canGreet,
+  demoChatMessages,
+  demoChatThreads,
+  demoGreetings,
   demoSignalEncounters,
   demoSignalPairs,
   demoUsers,
+  type ChatMessage,
+  type ChatThread,
+  type GreetingItem,
   type MatchableUser,
   type SignalDetail,
   type SignalListItem
 } from "@meetagain/shared";
 
-export type AppTab = "signals" | "profile" | "privacy";
+export type AppTab = "signals" | "messages" | "profile" | "privacy";
 
 export interface SignalSummary {
   strongCount: number;
@@ -66,6 +72,18 @@ export function summarizeSignals(items: SignalListItem[], greetingMin = getCurre
     greetingReadyCount: items.filter((item) => item.signalCount >= greetingMin).length,
     visibleCount: items.length
   };
+}
+
+export function buildGreetingList(): GreetingItem[] {
+  return demoGreetings.map((greeting) => ({ ...greeting }));
+}
+
+export function buildChatThreads(): ChatThread[] {
+  return demoChatThreads.map((thread) => ({ ...thread }));
+}
+
+export function buildChatMessages(threadId: string): ChatMessage[] {
+  return (demoChatMessages[threadId] ?? []).map((message) => ({ ...message }));
 }
 
 export function formatSignalTime(value: string | undefined): string {

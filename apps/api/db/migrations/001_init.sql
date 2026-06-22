@@ -140,11 +140,26 @@ CREATE TABLE signal_encounters (
 CREATE INDEX signal_encounters_pair_time_idx ON signal_encounters(signal_pair_id, occurred_at DESC);
 CREATE INDEX signal_encounters_meeting_point_gix ON signal_encounters USING GIST(meeting_point);
 
+CREATE TABLE chat_threads (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  signal_pair_id UUID NOT NULL REFERENCES signal_pairs(id) ON DELETE CASCADE,
+  user_low_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  user_high_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CHECK (user_low_id < user_high_id)
+);
+
+CREATE UNIQUE INDEX chat_threads_pair_unique_idx ON chat_threads(signal_pair_id);
+CREATE INDEX chat_threads_user_low_updated_idx ON chat_threads(user_low_id, updated_at DESC);
+CREATE INDEX chat_threads_user_high_updated_idx ON chat_threads(user_high_id, updated_at DESC);
+
 CREATE TABLE greetings (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   sender_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   receiver_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   signal_pair_id UUID NOT NULL REFERENCES signal_pairs(id) ON DELETE CASCADE,
+  chat_thread_id UUID REFERENCES chat_threads(id) ON DELETE SET NULL,
   message TEXT NOT NULL,
   status greeting_status NOT NULL DEFAULT 'pending',
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -156,6 +171,20 @@ CREATE TABLE greetings (
 
 CREATE INDEX greetings_receiver_status_idx ON greetings(receiver_id, status, created_at DESC);
 CREATE UNIQUE INDEX greetings_sender_receiver_pending_idx ON greetings(sender_id, receiver_id) WHERE status = 'pending';
+
+CREATE TABLE chat_messages (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  chat_thread_id UUID NOT NULL REFERENCES chat_threads(id) ON DELETE CASCADE,
+  sender_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  receiver_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  body TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CHECK (sender_id <> receiver_id),
+  CHECK (char_length(body) BETWEEN 1 AND 300)
+);
+
+CREATE INDEX chat_messages_thread_created_idx ON chat_messages(chat_thread_id, created_at ASC);
+CREATE INDEX chat_messages_receiver_created_idx ON chat_messages(receiver_id, created_at DESC);
 
 CREATE TABLE block_rules (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
