@@ -1,0 +1,25 @@
+{
+  "name": "meetagain",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Meetagain monorepo for privacy-first encounter-based social matching.",
+  "packageManager": "pnpm@11.7.0",
+  "scripts": {
+    "check": "node .tools/pnpm/bin/pnpm.cjs -r check",
+    "test": "node .tools/pnpm/bin/pnpm.cjs -r test",
+    "dev": "node scripts/dev-local.mjs",
+    "dev:api": "node .tools/pnpm/bin/pnpm.cjs --filter @meetagain/api dev",
+    "dev:mobile": "node .tools/pnpm/bin/pnpm.cjs --filter @meetagain/mobile dev",
+    "build:mobile": "node .tools/pnpm/bin/pnpm.cjs --filter @meetagain/mobile build",
+    "smoke:api": "node scripts/smoke-api.mjs",
+    "smoke:mobile": "node scripts/smoke-mobile.mjs",
+    "smoke:fullstack": "node scripts/smoke-fullstack.mjs",
+    "review": "node scripts/review-project.mjs && node scripts/review-database.mjs && node scripts/review-mobile.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.3",
+    "playwright": "^1.61.0",
+    "tsx": "^4.20.3",
+    "typescript": "^5.8.3"
+  }
+}
